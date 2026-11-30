@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delivery Code Generator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(16px, 5vw, 56px);
+      background: #edf2f8;
+      color: #16243c;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main {
+      max-width: 620px;
+      margin: auto;
+      padding: clamp(20px, 5vw, 40px);
+      background: white;
+      border: 1px solid #d6dfec;
+      border-radius: 20px;
+    }
+    h1 { margin: 0; line-height: 1.15; font-size: clamp(1.6rem, 5vw, 2.45rem); }
+    p { margin: 10px 0 24px; color: #485971; }
+    label { display: block; margin: 16px 0 5px; font-weight: 650; }
+    label span { font-weight: 400; color: #485971; }
+    input, button { font: inherit; border-radius: 8px; padding: 10px 14px; }
+    input { width: 100%; border: 1px solid #8797ad; color: inherit; }
+    :focus-visible { outline: 3px solid #3971e0; outline-offset: 3px; }
+    button { cursor: pointer; border: 0; background: #174ba8; color: white; font-weight: 650; }
+    button:hover { background: #103d90; }
+    form button { margin-top: 20px; width: 100%; }
+    #error { color: #a12026; margin-bottom: 0; }
+    #result { margin-top: 22px; padding: 16px; background: #edf4ff; border-radius: 10px; }
+    #result label { margin-top: 0; }
+    #code { font-family: ui-monospace, monospace; }
+    #countries { margin: 8px 0 12px; }
+    #copy-status { display: block; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Delivery Code Generator</h1>
+  <p>Ohne Retailer-Code wird der BRP-Code verdoppelt.</p>
+
+  <form id="form" novalidate>
+    <label for="brp">BRP-Code</label>
+    <input id="brp" required autocomplete="off" spellcheck="false"
+           placeholder="z. B. 1234567891234">
+
+    <label for="retail">Retailer-Code <span>(optional)</span></label>
+    <input id="retail" autocomplete="off" spellcheck="false"
+           placeholder="z. B. HELSINKI">
+
+    <button>Let the magic happen</button>
+    <p id="error" role="alert" hidden></p>
+  </form>
+
+  <section id="result" hidden>
+    <label for="code">Delivery Code</label>
+    <input id="code" readonly>
+    <p id="countries"></p>
+    <button id="copy" type="button">Code kopieren</button>
+    <span id="copy-status" role="status"></span>
+  </section>
+</main>
+
+<script>
+const rules = {
+  'EI|EI': ['Finnland', 'Schweden', 'Dänemark'],
+  'EI|NFI': ['Finnland'],
+  'EI|NSE': ['Schweden'],
+  'GS1|GS1': ['Finnland', 'Schweden', 'Norwegen', 'Dänemark'],
+  'GS1|NFI': ['Finnland'],
+  'GS1|NSE': ['Schweden'],
+  'NFI|NFI': ['Finnland'],
+  'NSE|NSE': ['Schweden']
+};
+
+function detect(value) {
+  if (/^\d{13}$/.test(value)) return 'GS1';
+  if (/^\d{5}$/.test(value)) return 'NSE';
+  if (/^\p{L}+$/u.test(value)) return 'NFI';
+  if (/^[A-Za-z0-9]{16}$/.test(value) && /[A-Za-z]/.test(value) && /\d/.test(value)) {
+    return 'EI';
+  }
+  return '';
+}
+
+function convert(brp, retail) {
+  const left = brp.trim();
+  const right = retail.trim() || left;
+  const brpType = detect(left);
+  const retailType = detect(right);
+
+  if (!left) throw new Error('Bitte gib einen BRP-Code ein.');
+  if (!brpType) throw new Error('Das Format des BRP-Codes wurde nicht erkannt.');
+  if (!retailType) throw new Error('Das Format des Retailer-Codes wurde nicht erkannt.');
+  if (brpType === retailType && left !== right) {
+    throw new Error('Bei gleichem Code-Typ müssen beide Werte identisch sein.');
+  }
+
+  const countries = rules[brpType + '|' + retailType];
+  if (!countries) {
+    throw new Error('Diese Kombination ist in der angegebenen BRP-/Retailer-Reihenfolge ungültig.');
+  }
+
+  return { code: brpType + ':' + left + '|' + retailType + ':' + right, countries };
+}
+
+const form = document.getElementById('form');
+const result = document.getElementById('result');
+const error = document.getElementById('error');
+const code = document.getElementById('code');
+const copyStatus = document.getElementById('copy-status');
+
+form.addEventListener('input', () => {
+  result.hidden = true;
+  error.hidden = true;
+  copyStatus.textContent = '';
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  copyStatus.textContent = '';
+
+  try {
+    const converted = convert(
+      document.getElementById('brp').value,
+      document.getElementById('retail').value
+    );
+    code.value = converted.code;
+    document.getElementById('countries').textContent = 'Gültig für ' + converted.countries.join(', ');
+    error.hidden = true;
+    result.hidden = false;
+    code.focus();
+  } catch (problem) {
+    result.hidden = true;
+    error.hidden = false;
+    error.textContent = problem.message;
+  }
+});
+
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(code.value);
+    copyStatus.textContent = 'Kopiert.';
+  } catch {
+    code.focus();
+    code.select();
+    copyStatus.textContent = 'Code markiert. Mit Strg+C oder ⌘C kopieren.';
+  }
+});
+</script>
+</body>
+</html>
