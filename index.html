@@ -89,10 +89,12 @@ function detect(value) {
 }
 
 function convert(brp, retail) {
-  const left = brp.trim();
-  const right = retail.trim() || left;
-  const brpType = detect(left);
-  const retailType = detect(right);
+  const brpValue = brp.trim();
+  const retailValue = retail.trim() || brpValue;
+  const brpType = detect(brpValue);
+  const retailType = detect(retailValue);
+  const left = brpValue.toUpperCase();
+  const right = retailValue.toUpperCase();
 
   if (!left) throw new Error('Bitte gib einen BRP-Code ein.');
   if (!brpType) throw new Error('Das Format des BRP-Codes wurde nicht erkannt.');
